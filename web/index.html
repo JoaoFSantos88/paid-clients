@@ -3,18 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://api.anthropic.com; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="data-repo" content="JoaoFSantos88/paid-clients-data">
   <title>Paid clients</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header class="top">
     <h1>Paid clients</h1>
-    <div class="meta"><span id="today"></span><span id="email-mode" class="badge"></span></div>
+    <div class="meta">
+      <span id="today"></span>
+      <button type="button" id="open-settings" class="btn ghost small" hidden>Settings</button>
+    </div>
   </header>
 
   <div id="alerts" aria-live="polite"></div>
 
-  <main>
+  <main id="setup" hidden>
+    <section class="card setup">
+      <h2>Connect your data</h2>
+      <p>Your clients are stored in the private repository <strong id="repo-name"></strong>. This page reads and writes it with a GitHub token that is saved only in this browser.</p>
+      <ol>
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → new fine-grained token</a>.</li>
+        <li>Name it "paid clients", choose an expiry, and under <em>Repository access</em> pick <em>Only select repositories</em> → <strong class="repo-name"></strong>.</li>
+        <li>Under <em>Permissions → Repository permissions</em>, set <strong>Contents</strong> to <strong>Read and write</strong>. Nothing else.</li>
+        <li>Generate it and paste it here.</li>
+      </ol>
+      <form id="setup-form" class="grid" novalidate>
+        <label class="wide">GitHub token<input name="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+        <label class="wide">Anthropic API key <small>(optional, for "Fill the form" from a note)</small><input name="anthropic" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+        <div class="row wide"><span class="spacer"></span><button type="submit" class="btn primary">Connect</button></div>
+      </form>
+    </section>
+  </main>
+
+  <main id="app" hidden>
     <section class="stats" id="stats"></section>
 
     <section class="card intake">
@@ -34,6 +59,7 @@
         <input type="search" id="search" placeholder="Search company or contact">
         <label class="check"><input type="checkbox" id="show-ended"> Show ended</label>
         <span class="spacer"></span>
+        <button type="button" id="reload" class="btn ghost">Reload</button>
         <button type="button" id="remind-any" class="btn ghost">Send a reminder</button>
       </div>
       <div class="table-wrap">
@@ -53,7 +79,7 @@
           </thead>
           <tbody id="rows"></tbody>
         </table>
-        <p id="empty" class="empty" hidden>No clients yet. Write a note above or add one by hand.</p>
+        <p id="empty" class="empty" hidden></p>
       </div>
     </section>
   </main>
@@ -79,7 +105,7 @@
         <label>Currency<input name="currency" maxlength="3"></label>
         <label>Start date<input name="start_date" type="date" required></label>
         <label>End date <small>(empty = rolling)</small><input name="end_date" type="date"></label>
-        <label class="wide">Renewal reminder goes to <small>(comma separated; empty = you)</small><input name="reminder_emails"></label>
+        <label class="wide">Renewal reminder also emailed to <small>(comma separated; needs email set up)</small><input name="reminder_emails"></label>
         <label class="wide">Notes<textarea name="notes" rows="2"></textarea></label>
       </div>
       <div class="row actions">
@@ -103,8 +129,9 @@
         <label class="wide">Subject<input name="subject"></label>
         <label class="wide">Message<textarea name="body" rows="9"></textarea></label>
       </div>
+      <p class="hint">Send opens this email in your mail app, ready to send.</p>
       <details id="history-wrap">
-        <summary>Sent reminders</summary>
+        <summary>Reminder history</summary>
         <ul id="history"></ul>
       </details>
       <div class="row actions">
@@ -115,6 +142,26 @@
     </form>
   </dialog>
 
-  <script src="/app.js" type="module"></script>
+  <dialog id="settings-dialog">
+    <form id="settings-form" method="dialog" novalidate>
+      <h2>Settings</h2>
+      <div id="settings-alerts"></div>
+      <div class="grid">
+        <label class="wide">Your email <small>(used in templates, and for reminder emails if email is set up)</small><input name="owner_email" type="email"></label>
+        <label>Remind this many days before the last payment<input name="reminder_days" type="number" min="1" max="365"></label>
+        <label>Default currency<input name="default_currency" maxlength="3"></label>
+        <label class="wide">Time zone <small>(decides what "today" is)</small><input name="timezone" placeholder="Europe/London"></label>
+        <label class="wide">Anthropic API key <small>(stored only in this browser; empty turns off "Fill the form")</small><input name="anthropic" type="password" autocomplete="off"></label>
+      </div>
+      <div class="row actions">
+        <button type="button" id="sign-out" class="btn danger">Sign out of this browser</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./app.js" type="module"></script>
 </body>
 </html>

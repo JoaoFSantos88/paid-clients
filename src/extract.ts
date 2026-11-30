@@ -1,9 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import type { ClientRow } from "./clients";
-import type { Env } from "./env";
-import { CONTRACT_TYPES } from "./schedule";
+import type { Client } from "./clients.ts";
+import { CONTRACT_TYPES } from "./schedule.ts";
 
 export const Proposal = z.object({
   match_client_id: z.number().int().nullable(),
@@ -38,11 +37,12 @@ Fields:
 - match_client_id: when the note is about one of the existing clients listed in the user message, that client's id; otherwise null.
 - summary: one or two plain sentences saying what you understood and anything that was unclear.`;
 
-export class ExtractError extends Error {}
+export class ExtractError extends Error {
+  override name = "ExtractError";
+}
 
-export async function extractProposal(env: Env, note: string, clients: ClientRow[], today: string): Promise<ProposalT> {
-  if (!env.ANTHROPIC_API_KEY) throw new ExtractError("ANTHROPIC_API_KEY is not set, so notes can't be read. Fill the form by hand.");
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+export async function extractProposal(apiKey: string, note: string, clients: Client[], today: string): Promise<ProposalT> {
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const existing = clients.map((c) => `${c.id}: ${c.company}${c.contact_email ? ` <${c.contact_email}>` : ""}`).join("\n") || "(none yet)";
   let response;
   try {
@@ -59,8 +59,9 @@ export async function extractProposal(env: Env, note: string, clients: ClientRow
       ],
     });
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new ExtractError("The Anthropic API key was refused.");
+    if (err instanceof Anthropic.AuthenticationError) throw new ExtractError("The Anthropic API key was refused. Change it under Settings.");
     if (err instanceof Anthropic.RateLimitError) throw new ExtractError("The Anthropic API is rate limiting requests. Try again in a minute.");
+    if (err instanceof Anthropic.APIConnectionError) throw new ExtractError("Can't reach the Anthropic API. Check the connection.");
     if (err instanceof Anthropic.APIError) throw new ExtractError(`The Anthropic API returned an error (${err.status ?? "no status"}).`);
     throw err;
   }

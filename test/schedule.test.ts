@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ClientInput } from "../src/clients";
-import { addMonths, autoReminderDue, lastPayment, nextPayment, schedule, todayIn, type Contract } from "../src/schedule";
+import { ClientInput } from "../src/clients.ts";
+import { addMonths, autoReminderDue, lastPayment, nextPayment, schedule, todayIn, type Contract } from "../src/schedule.ts";
 
 const c = (contract_type: Contract["contract_type"], start_date: string, end_date: string | null): Contract => ({
   contract_type,
@@ -73,22 +73,21 @@ describe("schedule status", () => {
 });
 
 describe("autoReminderDue", () => {
-  const a = { ...c("annual", "2027-01-01", "2029-01-01"), reminder_sent_for: null };
+  const a = c("annual", "2027-01-01", "2029-01-01");
   it("fires from 30 days before the last payment until that day", () => {
-    expect(autoReminderDue(a, "2027-12-01", 30)).toBeNull();
-    expect(autoReminderDue(a, "2027-12-02", 30)).toBe("2028-01-01");
-    expect(autoReminderDue(a, "2028-01-01", 30)).toBe("2028-01-01");
-    expect(autoReminderDue(a, "2028-01-02", 30)).toBeNull();
+    expect(autoReminderDue(a, null, "2027-12-01", 30)).toBeNull();
+    expect(autoReminderDue(a, null, "2027-12-02", 30)).toBe("2028-01-01");
+    expect(autoReminderDue(a, null, "2028-01-01", 30)).toBe("2028-01-01");
+    expect(autoReminderDue(a, null, "2028-01-02", 30)).toBeNull();
   });
   it("does not fire twice for the same last payment", () => {
-    expect(autoReminderDue({ ...a, reminder_sent_for: "2028-01-01" }, "2027-12-15", 30)).toBeNull();
+    expect(autoReminderDue(a, "2028-01-01", "2027-12-15", 30)).toBeNull();
   });
   it("fires again when the contract is extended", () => {
-    const extended = { ...a, end_date: "2031-01-01", reminder_sent_for: "2028-01-01" };
-    expect(autoReminderDue(extended, "2029-12-15", 30)).toBe("2030-01-01");
+    expect(autoReminderDue({ ...a, end_date: "2031-01-01" }, "2028-01-01", "2029-12-15", 30)).toBe("2030-01-01");
   });
   it("never fires for a rolling contract", () => {
-    expect(autoReminderDue({ ...c("monthly", "2027-01-01", null), reminder_sent_for: null }, "2027-06-01", 30)).toBeNull();
+    expect(autoReminderDue(c("monthly", "2027-01-01", null), null, "2027-06-01", 30)).toBeNull();
   });
 });
 

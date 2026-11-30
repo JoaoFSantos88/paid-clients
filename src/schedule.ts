@@ -112,13 +112,9 @@ export function schedule(c: Contract, today: string, daysBefore: number): Schedu
   };
 }
 
-export function autoReminderDue(
-  c: Contract & { reminder_sent_for: string | null },
-  today: string,
-  daysBefore: number,
-): string | null {
+export function autoReminderDue(c: Contract, sentFor: string | null, today: string, daysBefore: number): string | null {
   const last = lastPayment(c);
-  if (last === null || c.reminder_sent_for === last) return null;
+  if (last === null || sentFor === last) return null;
   if (today < addDays(last, -daysBefore) || today > last) return null;
   return last;
 }

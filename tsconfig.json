@@ -1,14 +1,17 @@
 {
   "compilerOptions": {
     "target": "es2022",
-    "lib": ["es2022"],
-    "module": "es2022",
-    "moduleResolution": "bundler",
-    "types": ["@cloudflare/workers-types"],
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "scripts", "test"]
 }

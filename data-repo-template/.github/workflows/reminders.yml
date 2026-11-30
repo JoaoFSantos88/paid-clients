@@ -1,0 +1,50 @@
+name: reminders
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: data
+      - uses: actions/checkout@v4
+        with:
+          repository: JoaoFSantos88/paid-clients
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+        working-directory: app
+      - name: Send due reminders
+        working-directory: app
+        run: node scripts/remind.ts ../data
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+      - name: Save which reminders were sent
+        if: always()
+        working-directory: data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f auto.json ] && [ -n "$(git status --porcelain auto.json)" ]; then
+            git add auto.json
+            git commit -m "Record sent reminders"
+            git pull --rebase
+            git push
+          fi

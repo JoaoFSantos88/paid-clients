@@ -1,69 +1,47 @@
-import { formatAmount, listClients, parseEmailList, type ClientRow } from "./clients";
-import { logReminder, sendEmail, type Outgoing } from "./email";
-import { reminderDays, type Env } from "./env";
-import { autoReminderDue, todayIn } from "./schedule";
+import { formatAmount, parseEmailList, type AutoFile, type Client, type Settings } from "./clients.ts";
+import { autoReminderDue } from "./schedule.ts";
 
-const LABELS: Record<ClientRow["contract_type"], string> = {
+const LABELS: Record<Client["contract_type"], string> = {
   monthly: "Monthly",
   quarterly: "Quarterly",
   annual: "Annual",
   one_off: "One-off",
 };
 
-export function autoReminderMail(env: Env, c: ClientRow, lastPayment: string, today: string): Outgoing {
-  const recipients = parseEmailList(c.reminder_emails);
-  const days = Math.round((Date.parse(lastPayment) - Date.parse(today)) / 86_400_000);
-  const when = days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`;
-  return {
-    to: recipients.length > 0 ? recipients : [env.OWNER_EMAIL],
-    subject: `${c.company}: last scheduled payment ${when} (${lastPayment})`,
-    body: [
-      `${c.company}'s last scheduled payment is on ${lastPayment}, ${when}.`,
-      "",
-      `Contract: ${LABELS[c.contract_type]}, ${formatAmount(c.amount_cents, c.currency)} per payment`,
-      `Started: ${c.start_date}`,
-      `Ends: ${c.end_date ?? "no end date"}`,
-      c.contact_name || c.contact_email ? `Contact: ${[c.contact_name, c.contact_email].filter(Boolean).join(" ")}` : "",
-      "",
-      "Now is a good time to talk about renewal.",
-    ]
-      .filter((line, i, all) => !(line === "" && all[i - 1] === ""))
-      .join("\n"),
-  };
+export interface DueReminder {
+  client: Client;
+  lastPayment: string;
+  emailTo: string[];
+  subject: string;
+  body: string;
 }
 
-export interface RunSummary {
-  today: string;
-  checked: number;
-  sent: number;
-  failed: number;
-}
-
-export async function runAutoReminders(env: Env, now: Date = new Date()): Promise<RunSummary> {
-  const today = todayIn(env.TIMEZONE, now);
-  const days = reminderDays(env);
-  const clients = await listClients(env.DB);
-  const summary: RunSummary = { today, checked: clients.length, sent: 0, failed: 0 };
+export function dueReminders(clients: Client[], auto: AutoFile, settings: Settings, today: string): DueReminder[] {
+  const out: DueReminder[] = [];
   for (const c of clients) {
-    const last = autoReminderDue(c, today, days);
+    const last = autoReminderDue(c, auto.sent_for[String(c.id)] ?? null, today, settings.reminder_days);
     if (last === null) continue;
-    const claim = await env.DB.prepare(
-      "UPDATE clients SET reminder_sent_for = ? WHERE id = ? AND reminder_sent_for IS ?",
-    )
-      .bind(last, c.id, c.reminder_sent_for)
-      .run();
-    if (claim.meta.changes !== 1) continue;
-    const mail = autoReminderMail(env, c, last, today);
-    const result = await sendEmail(env, mail);
-    await logReminder(env.DB, c.id, "auto", mail, result);
-    if (result.status === "failed") {
-      summary.failed++;
-      await env.DB.prepare("UPDATE clients SET reminder_sent_for = ? WHERE id = ? AND reminder_sent_for = ?")
-        .bind(c.reminder_sent_for, c.id, last)
-        .run();
-    } else {
-      summary.sent++;
-    }
+    const days = Math.round((Date.parse(last) - Date.parse(today)) / 86_400_000);
+    const when = days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`;
+    const extra = parseEmailList(c.reminder_emails);
+    const emailTo = extra.length > 0 ? extra : settings.owner_email ? [settings.owner_email] : [];
+    const contact = [c.contact_name, c.contact_email].filter(Boolean).join(" ");
+    out.push({
+      client: c,
+      lastPayment: last,
+      emailTo,
+      subject: `${c.company}: last scheduled payment ${when} (${last})`,
+      body: [
+        `${c.company}'s last scheduled payment is on ${last}, ${when}.`,
+        "",
+        `Contract: ${LABELS[c.contract_type]}, ${formatAmount(c.amount_cents, c.currency)} per payment`,
+        `Started: ${c.start_date}`,
+        `Ends: ${c.end_date ?? "no end date"}`,
+        ...(contact ? [`Contact: ${contact}`] : []),
+        "",
+        "Now is a good time to talk about renewal.",
+      ].join("\n"),
+    });
   }
-  return summary;
+  return out;
 }

@@ -1,8 +1,13 @@
 # Paid clients
 
-A private, single-page CRM for paying clients: company, contract type, amount, start and end dates, the next and last scheduled payment, and an email reminder 30 days before the last scheduled payment. You can also send a reminder to any email address by hand, and add or update a client from a typed or dictated note, which Claude turns into a pre-filled form you check before saving.
+A single-page CRM for paying clients: company, contract type, amount, start and end dates, the next and last scheduled payment, and a renewal reminder before the last scheduled payment (30 days by default). You can send a reminder to any email address through your own mail app, and add or update a client from a typed or dictated note, which Claude turns into a pre-filled form you check before saving.
 
-Runs on Cloudflare (Worker, D1 database, daily cron, Access login). Code lives on GitHub; every push to `main` deploys.
+## How it is hosted
+
+- **This repository** holds only the page's code. GitHub Pages serves it at `https://joaofsantos88.github.io/paid-clients/`. There is no data and no secret in it.
+- **`JoaoFSantos88/paid-clients-data`** (private) holds the data as JSON files. The page reads and writes them through the GitHub API, using a fine-grained token that you paste once and that stays in your browser's local storage. Without the token the page shows nothing.
+- **The daily reminder** is the `reminders` workflow in the data repository. Its template is in [`data-repo-template/`](data-repo-template). At 07:00 UTC it opens an issue there for each client that is due and @mentions you, so GitHub emails you. With a Resend key it also sends real emails, see the data repo's README.
+- **"Fill the form"** calls the Anthropic API from your browser with a key you enter under Settings, also kept only in local storage.
 
 ## How the dates work
 
@@ -10,37 +15,18 @@ Runs on Cloudflare (Worker, D1 database, daily cron, Access login). Code lives o
 - The **end date** is when the contract stops. A payment that would fall on or after it is not scheduled. So annual from 2027-01-01 to 2029-01-01 pays on 2027-01-01 and 2028-01-01, and the last payment is 2028-01-01.
 - No end date means a **rolling** contract: it has no last payment, so no automatic reminder.
 - A **one-off** contract has one payment, on the start date.
-- Every day at 07:00 UTC the Worker emails a reminder for each client whose last payment is 0–30 days away and hasn't been reminded for that date yet. It goes to the client's "renewal reminder" addresses, or to `OWNER_EMAIL` when that field is empty. Extending the end date gives a new last payment, so the next reminder fires again. A failed send is logged and retried the next day. Missed days are caught up while the last payment is still ahead.
+- The reminder fires once per last-payment date, on any day from 30 days before it up to the day itself, so a missed day is caught up. Extending the end date gives a new last payment and a new reminder. A failed run marks nothing as sent and tries again the next day.
 
-## One-time setup
-
-1. **Cloudflare** (free plan is enough):
-   ```sh
-   npx wrangler login
-   npx wrangler d1 create paid-clients
-   ```
-   Put the printed `database_id` into `wrangler.toml`.
-2. **Domain and login:** add a custom domain to the Worker (Workers → paid-clients → Settings → Domains), for example `clients.yourdomain.com`. In Zero Trust → Access → Applications, add a *self-hosted* application for that hostname with a policy that allows only your email. Copy the application's **AUD tag** into `ACCESS_AUD` and your team domain (`<team>.cloudflareaccess.com`) into `ACCESS_TEAM_DOMAIN` in `wrangler.toml`. The API refuses every request without a valid Access token, and `workers_dev = false` keeps the unprotected `*.workers.dev` address off.
-3. **Email:** create a Resend account, verify your sending domain (SPF/DKIM), then set `MAIL_FROM` and `OWNER_EMAIL` in `wrangler.toml` and:
-   ```sh
-   npx wrangler secret put RESEND_API_KEY
-   ```
-4. **Reading notes (optional):** `npx wrangler secret put ANTHROPIC_API_KEY`. Without it the "Fill the form" button is disabled and you add clients by hand.
-5. **Other settings** in `wrangler.toml`: `REMINDER_DAYS` (30), `DEFAULT_CURRENCY`, `TIMEZONE` (decides what "today" is).
-6. **GitHub:** add repository secrets `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers", plus D1 edit) and `CLOUDFLARE_ACCOUNT_ID`. Pushing to `main` then runs type-check and tests, applies migrations and deploys.
-
-## Local development
+## Development
 
 ```sh
 npm install
-printf 'DEV_AUTH_BYPASS=1\nEMAIL_DRY_RUN=1\n' > .dev.vars
-npm run db:migrate:local
-npm run dev
-```
-
-Open http://localhost:8787. `DEV_AUTH_BYPASS` only works on `localhost`/`127.0.0.1`. `EMAIL_DRY_RUN=1` logs emails instead of sending them. Trigger the daily job with `curl "http://localhost:8787/__scheduled?cron=0+7+*+*+*"`.
-
-```sh
 npm run typecheck
 npm test
+npm run build
+node scripts/remind.ts path/to/data --dry-run --today=2026-11-30
 ```
+
+A push to `main` runs the type-check and tests, builds `dist/` and deploys it to Pages.
+
+The first version, for Cloudflare Workers with D1 and Access, is on the `cloudflare` branch.

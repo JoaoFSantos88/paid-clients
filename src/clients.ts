@@ -1,21 +1,5 @@
 import { z } from "zod";
-import { CONTRACT_TYPES, isIsoDate, schedule, type Contract, type Schedule } from "./schedule";
-
-export interface ClientRow extends Contract {
-  id: number;
-  company: string;
-  contact_name: string;
-  contact_email: string;
-  amount_cents: number | null;
-  currency: string;
-  reminder_emails: string;
-  notes: string;
-  reminder_sent_for: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export type ClientView = ClientRow & Schedule;
+import { CONTRACT_TYPES, isIsoDate, schedule, type Schedule } from "./schedule.ts";
 
 const isoDate = z.string().refine(isIsoDate, "must be a date as YYYY-MM-DD");
 
@@ -26,10 +10,14 @@ export function parseEmailList(raw: string): string[] {
     .filter((s) => s.length > 0);
 }
 
+export function isEmail(s: string): boolean {
+  return z.email().safeParse(s).success;
+}
+
 const emailList = z
   .string()
   .max(1000)
-  .refine((s) => parseEmailList(s).every((e) => z.email().safeParse(e).success), "must be email addresses separated by commas");
+  .refine((s) => parseEmailList(s).every(isEmail), "must be email addresses separated by commas");
 
 export const ClientInput = z
   .object({
@@ -51,45 +39,50 @@ export const ClientInput = z
 
 export type ClientInputT = z.infer<typeof ClientInput>;
 
-export function view(row: ClientRow, today: string, days: number): ClientView {
-  return { ...row, ...schedule(row, today, days) };
+export type Client = ClientInputT & { id: number; created_at: string; updated_at: string };
+
+export type ClientView = Client & Schedule;
+
+export function view(c: Client, today: string, days: number): ClientView {
+  return { ...c, ...schedule(c, today, days) };
 }
 
-export async function listClients(db: D1Database): Promise<ClientRow[]> {
-  const { results } = await db.prepare("SELECT * FROM clients ORDER BY company COLLATE NOCASE").all<ClientRow>();
-  return results;
+export interface ClientsFile {
+  next_id: number;
+  clients: Client[];
 }
 
-export async function getClient(db: D1Database, id: number): Promise<ClientRow | null> {
-  return db.prepare("SELECT * FROM clients WHERE id = ?").bind(id).first<ClientRow>();
+export interface Settings {
+  owner_email: string;
+  reminder_days: number;
+  default_currency: string;
+  timezone: string;
 }
 
-export async function createClient(db: D1Database, c: ClientInputT): Promise<ClientRow> {
-  const row = await db
-    .prepare(
-      `INSERT INTO clients (company, contact_name, contact_email, contract_type, amount_cents, currency, start_date, end_date, reminder_emails, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-    )
-    .bind(c.company, c.contact_name, c.contact_email, c.contract_type, c.amount_cents, c.currency, c.start_date, c.end_date, c.reminder_emails, c.notes)
-    .first<ClientRow>();
-  if (row === null) throw new Error("insert returned no row");
-  return row;
+export const DEFAULT_SETTINGS: Settings = {
+  owner_email: "",
+  reminder_days: 30,
+  default_currency: "EUR",
+  timezone: "Europe/London",
+};
+
+export interface LogEntry {
+  at: string;
+  client_id: number | null;
+  kind: "auto" | "manual";
+  recipients: string;
+  subject: string;
+  status: string;
+  detail?: string;
 }
 
-export async function updateClient(db: D1Database, id: number, c: ClientInputT): Promise<ClientRow | null> {
-  return db
-    .prepare(
-      `UPDATE clients SET company = ?, contact_name = ?, contact_email = ?, contract_type = ?, amount_cents = ?, currency = ?,
-         start_date = ?, end_date = ?, reminder_emails = ?, notes = ?, updated_at = datetime('now')
-       WHERE id = ? RETURNING *`,
-    )
-    .bind(c.company, c.contact_name, c.contact_email, c.contract_type, c.amount_cents, c.currency, c.start_date, c.end_date, c.reminder_emails, c.notes, id)
-    .first<ClientRow>();
+export interface AutoFile {
+  sent_for: Record<string, string>;
+  log: LogEntry[];
 }
 
-export async function deleteClient(db: D1Database, id: number): Promise<boolean> {
-  const res = await db.prepare("DELETE FROM clients WHERE id = ?").bind(id).run();
-  return res.meta.changes > 0;
+export interface SentFile {
+  log: LogEntry[];
 }
 
 export function formatAmount(cents: number | null, currency: string): string {

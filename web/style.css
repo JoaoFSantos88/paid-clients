@@ -49,6 +49,12 @@ dialog .alert { padding: 8px 10px; border: 1px solid; border-radius: 6px; margin
 .stat .value { font-size: 1.45rem; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .stat .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
 
+.setup { max-width: 720px; margin: 0 auto; width: 100%; }
+.setup p, .setup ol { line-height: 1.5; }
+.setup ol { padding-left: 20px; margin-bottom: 16px; }
+a { color: var(--primary); cursor: pointer; }
+a:hover { opacity: 0.75; }
+
 .intake-label { display: block; font-weight: 600; margin-bottom: 8px; }
 textarea, input, select { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; background: #fff; width: 100%; }
 textarea { resize: vertical; }
