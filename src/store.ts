@@ -32,16 +32,41 @@ export class GitHubStore {
     this.token = token;
   }
 
-  private noAccess(): StoreError {
+  private async tokenOwner(): Promise<string | null> {
+    try {
+      const res = await fetch("https://api.github.com/user", {
+        cache: "no-store",
+        headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${this.token}`, "X-GitHub-Api-Version": "2022-11-28" },
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { login?: unknown };
+      return typeof body.login === "string" ? body.login : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async noAccess(): Promise<StoreError> {
+    const [owner, name] = this.repo.split("/");
+    const who = await this.tokenOwner();
+    if (who && who.toLowerCase() !== owner.toLowerCase()) {
+      return new StoreError(
+        `This token was made by the GitHub account "${who}", but the data is in "${owner}". Sign in to GitHub as ${owner}, create the token there, and paste it again.`,
+        404,
+      );
+    }
+    if (this.token.startsWith("ghp_")) {
+      return new StoreError(`This is a classic token without access to the private repository ${name}. Give it the "repo" scope, or create a fine-grained token as described below.`, 404);
+    }
     return new StoreError(
-      `This token can't see ${this.repo}. On GitHub, edit the token: Resource owner must be your own account, Repository access → Only select repositories → ${this.repo.split("/")[1]}, and Permissions → Contents → Read and write. Then paste it again.`,
+      `This token${who ? ` (account "${who}")` : ""} can't see ${this.repo}. Open the token on GitHub and check Repository access: it must be "Only select repositories" with ${name} in the list (or "All repositories"), and Repository permissions → Contents must be "Read and write". Save, then paste the token again.`,
       404,
     );
   }
 
   async checkAccess(): Promise<void> {
     const res = await this.call("", {}, true);
-    if (res.status === 404) throw this.noAccess();
+    if (res.status === 404) throw await this.noAccess();
     if (!res.ok) throw new StoreError(`GitHub returned ${res.status} checking access to ${this.repo}.`, res.status);
   }
 
@@ -89,7 +114,7 @@ export class GitHubStore {
         ...(sha ? { sha } : {}),
       }),
     });
-    if (res.status === 404) throw this.noAccess();
+    if (res.status === 404) throw await this.noAccess();
     if (res.status === 409 || res.status === 422) {
       throw new StoreError("The data changed somewhere else since this page loaded. Reload and try again.", 409);
     }
