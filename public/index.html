@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paid clients</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Paid clients</h1>
+    <div class="meta"><span id="today"></span><span id="email-mode" class="badge"></span></div>
+  </header>
+
+  <div id="alerts" aria-live="polite"></div>
+
+  <main>
+    <section class="stats" id="stats"></section>
+
+    <section class="card intake">
+      <label for="note" class="intake-label">Add or update a client from a note</label>
+      <textarea id="note" rows="3" placeholder="e.g. Signed Northwind Ltd, Jane Roe jane@northwind.com, quarterly retainer of 4,500 EUR starting 1 February for 12 months"></textarea>
+      <div class="row">
+        <button type="button" id="mic" class="btn ghost" title="Dictate (Chrome or Edge)">🎙 Dictate</button>
+        <span class="hint" id="intake-hint">Nothing is saved until you check the form and press Save.</span>
+        <span class="spacer"></span>
+        <button type="button" id="new-client" class="btn ghost">New client by hand</button>
+        <button type="button" id="extract" class="btn primary">Fill the form</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row table-tools">
+        <input type="search" id="search" placeholder="Search company or contact">
+        <label class="check"><input type="checkbox" id="show-ended"> Show ended</label>
+        <span class="spacer"></span>
+        <button type="button" id="remind-any" class="btn ghost">Send a reminder</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="company">Company</th>
+              <th data-sort="contract_type">Contract</th>
+              <th data-sort="amount_cents" class="num">Amount</th>
+              <th data-sort="start_date">Start</th>
+              <th data-sort="end_date">End</th>
+              <th data-sort="next_payment">Next payment</th>
+              <th data-sort="last_payment">Last payment</th>
+              <th data-sort="status">Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty" hidden>No clients yet. Write a note above or add one by hand.</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="client-dialog">
+    <form id="client-form" method="dialog" novalidate>
+      <h2 id="client-title">New client</h2>
+      <div id="client-alerts"></div>
+      <p id="proposal-summary" class="summary" hidden></p>
+      <div class="grid">
+        <label class="wide">Company<input name="company" required></label>
+        <label>Contact name<input name="contact_name"></label>
+        <label>Contact email<input name="contact_email" type="email"></label>
+        <label>Contract type
+          <select name="contract_type">
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="annual">Annual</option>
+            <option value="one_off">One-off</option>
+          </select>
+        </label>
+        <label>Amount per payment<input name="amount" inputmode="decimal" placeholder="0.00"></label>
+        <label>Currency<input name="currency" maxlength="3"></label>
+        <label>Start date<input name="start_date" type="date" required></label>
+        <label>End date <small>(empty = rolling)</small><input name="end_date" type="date"></label>
+        <label class="wide">Renewal reminder goes to <small>(comma separated; empty = you)</small><input name="reminder_emails"></label>
+        <label class="wide">Notes<textarea name="notes" rows="2"></textarea></label>
+      </div>
+      <div class="row actions">
+        <button type="button" id="delete-client" class="btn danger" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="remind-dialog">
+    <form id="remind-form" method="dialog" novalidate>
+      <h2 id="remind-title">Send a reminder</h2>
+      <div id="remind-alerts"></div>
+      <div class="grid">
+        <label class="wide">Template
+          <select name="template" id="template"></select>
+        </label>
+        <label class="wide">To <small>(any email addresses, comma separated)</small><input name="to"></label>
+        <label class="wide">Subject<input name="subject"></label>
+        <label class="wide">Message<textarea name="body" rows="9"></textarea></label>
+      </div>
+      <details id="history-wrap">
+        <summary>Sent reminders</summary>
+        <ul id="history"></ul>
+      </details>
+      <div class="row actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Send</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

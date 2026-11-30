@@ -1,0 +1,27 @@
+name = "paid-clients"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[assets]
+directory = "./public"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "paid-clients"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["0 7 * * *"]
+
+[vars]
+OWNER_EMAIL = "you@example.com"
+MAIL_FROM = "Paid Clients <billing@example.com>"
+REMINDER_DAYS = "30"
+DEFAULT_CURRENCY = "EUR"
+TIMEZONE = "Europe/London"
+ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"
+ACCESS_AUD = ""
