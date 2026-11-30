@@ -6,159 +6,197 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://api.anthropic.com; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0c0f">
   <meta name="data-repo" content="JoaoFSantos88/paid-clients-data">
   <title>Paid clients</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header class="top">
-    <h1>Paid clients</h1>
-    <div class="meta">
-      <span id="today"></span>
-      <button type="button" id="open-settings" class="btn ghost small" hidden>Settings</button>
-    </div>
-  </header>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>Paid clients</div>
+      <div class="topbar-actions" id="topbar-actions" hidden>
+        <button type="button" id="open-settings" class="icon-btn" title="Settings" aria-label="Settings"></button>
+        <button type="button" id="new-client" class="btn primary"></button>
+      </div>
+    </header>
 
-  <div id="alerts" aria-live="polite"></div>
+    <div id="alerts" class="alerts" aria-live="polite"></div>
 
-  <main id="setup" hidden>
-    <section class="card setup">
-      <h2>Connect your data</h2>
-      <p>Your clients are stored in the private repository <strong id="repo-name"></strong>. This page reads and writes it with a GitHub token that is saved only in this browser.</p>
-      <ol>
-        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → new fine-grained token</a>.</li>
-        <li>Name it "paid clients", choose an expiry, and under <em>Repository access</em> pick <em>Only select repositories</em> → <strong class="repo-name"></strong>.</li>
-        <li>Under <em>Permissions → Repository permissions</em>, set <strong>Contents</strong> to <strong>Read and write</strong>. Nothing else.</li>
-        <li>Generate it and paste it here.</li>
-      </ol>
-      <form id="setup-form" class="grid" novalidate>
-        <label class="wide">GitHub token<input name="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
-        <label class="wide">Anthropic API key <small>(optional, for "Fill the form" from a note)</small><input name="anthropic" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
-        <div class="row wide"><span class="spacer"></span><button type="submit" class="btn primary">Connect</button></div>
+    <main id="setup" class="setup" hidden>
+      <div class="setup-card">
+        <h1>Connect your data</h1>
+        <p class="lead">Clients are stored in the private repository <code class="repo-name"></code>. This page reads and writes it with a GitHub token that stays in this browser.</p>
+        <ol class="steps">
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">new fine-grained token</a> on GitHub.</li>
+          <li>Resource owner: <strong>your account</strong>. Repository access: <strong>Only select repositories</strong> → <code class="repo-short"></code>.</li>
+          <li>Permissions → Repository permissions → <strong>Contents: Read and write</strong>.</li>
+          <li>Generate, copy, and paste it below.</li>
+        </ol>
+        <form id="setup-form" novalidate>
+          <label class="field">
+            <span class="label">GitHub token</span>
+            <input name="token" type="password" autocomplete="off" placeholder="github_pat_…">
+          </label>
+          <button type="submit" class="btn primary block">Connect</button>
+        </form>
+      </div>
+    </main>
+
+    <main id="app" class="app" hidden>
+      <form id="intake" class="intake" hidden novalidate>
+        <span class="intake-icon" aria-hidden="true"></span>
+        <input id="note" autocomplete="off" placeholder="Describe a new client or a change — e.g. “Northwind signed a quarterly retainer, €4,500, from 1 Feb for a year”">
+        <button type="button" id="mic" class="icon-btn" title="Dictate" aria-label="Dictate"></button>
+        <button type="submit" id="extract" class="icon-btn accent" title="Fill the form from this note" aria-label="Fill the form from this note"></button>
       </form>
-    </section>
-  </main>
 
-  <main id="app" hidden>
-    <section class="stats" id="stats"></section>
+      <section class="kpis" id="kpis"></section>
 
-    <section class="card intake">
-      <label for="note" class="intake-label">Add or update a client from a note</label>
-      <textarea id="note" rows="3" placeholder="e.g. Signed Northwind Ltd, Jane Roe jane@northwind.com, quarterly retainer of 4,500 EUR starting 1 February for 12 months"></textarea>
-      <div class="row">
-        <button type="button" id="mic" class="btn ghost" title="Dictate (Chrome or Edge)">🎙 Dictate</button>
-        <span class="hint" id="intake-hint">Nothing is saved until you check the form and press Save.</span>
-        <span class="spacer"></span>
-        <button type="button" id="new-client" class="btn ghost">New client by hand</button>
-        <button type="button" id="extract" class="btn primary">Fill the form</button>
-      </div>
-    </section>
+      <section class="panel">
+        <div class="toolbar">
+          <div class="segmented" role="tablist" id="filter">
+            <button type="button" role="tab" data-filter="current" aria-selected="true">Current</button>
+            <button type="button" role="tab" data-filter="renewals" aria-selected="false">Renewals</button>
+            <button type="button" role="tab" data-filter="all" aria-selected="false">All</button>
+          </div>
+          <label class="search">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input type="search" id="search" placeholder="Search" aria-label="Search clients">
+          </label>
+          <span class="grow"></span>
+          <button type="button" id="remind-any" class="btn ghost"></button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="company">Client</th>
+                <th data-sort="amount_cents" class="num">Amount</th>
+                <th data-sort="start_date">Term</th>
+                <th data-sort="next_payment">Next payment</th>
+                <th data-sort="status">Status</th>
+                <th class="row-actions-col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" class="empty" hidden></div>
+        </div>
+      </section>
+    </main>
+  </div>
 
-    <section class="card">
-      <div class="row table-tools">
-        <input type="search" id="search" placeholder="Search company or contact">
-        <label class="check"><input type="checkbox" id="show-ended"> Show ended</label>
-        <span class="spacer"></span>
-        <button type="button" id="reload" class="btn ghost">Reload</button>
-        <button type="button" id="remind-any" class="btn ghost">Send a reminder</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th data-sort="company">Company</th>
-              <th data-sort="contract_type">Contract</th>
-              <th data-sort="amount_cents" class="num">Amount</th>
-              <th data-sort="start_date">Start</th>
-              <th data-sort="end_date">End</th>
-              <th data-sort="next_payment">Next payment</th>
-              <th data-sort="last_payment">Last payment</th>
-              <th data-sort="status">Status</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <p id="empty" class="empty" hidden></p>
-      </div>
-    </section>
-  </main>
-
-  <dialog id="client-dialog">
+  <dialog id="client-dialog" class="sheet">
     <form id="client-form" method="dialog" novalidate>
-      <h2 id="client-title">New client</h2>
-      <div id="client-alerts"></div>
-      <p id="proposal-summary" class="summary" hidden></p>
-      <div class="grid">
-        <label class="wide">Company<input name="company" required></label>
-        <label>Contact name<input name="contact_name"></label>
-        <label>Contact email<input name="contact_email" type="email"></label>
-        <label>Contract type
-          <select name="contract_type">
-            <option value="monthly">Monthly</option>
-            <option value="quarterly">Quarterly</option>
-            <option value="annual">Annual</option>
-            <option value="one_off">One-off</option>
-          </select>
+      <header class="sheet-head">
+        <h2 id="client-title">New client</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close"></button>
+      </header>
+      <div class="sheet-body">
+        <div id="client-alerts" class="alerts inline"></div>
+        <p id="proposal-summary" class="ai-summary" hidden></p>
+
+        <label class="field">
+          <span class="label">Company</span>
+          <input name="company" autocomplete="off" placeholder="Company name">
         </label>
-        <label>Amount per payment<input name="amount" inputmode="decimal" placeholder="0.00"></label>
-        <label>Currency<input name="currency" maxlength="3"></label>
-        <label>Start date<input name="start_date" type="date" required></label>
-        <label>End date <small>(empty = rolling)</small><input name="end_date" type="date"></label>
-        <label class="wide">Renewal reminder also emailed to <small>(comma separated; needs email set up)</small><input name="reminder_emails"></label>
-        <label class="wide">Notes<textarea name="notes" rows="2"></textarea></label>
+        <div class="two">
+          <label class="field"><span class="label">Contact</span><input name="contact_name" autocomplete="off" placeholder="Name"></label>
+          <label class="field"><span class="label">Email</span><input name="contact_email" type="email" autocomplete="off" placeholder="name@company.com"></label>
+        </div>
+
+        <div class="field">
+          <span class="label">Billing</span>
+          <div class="segmented full" id="type-picker">
+            <label><input type="radio" name="contract_type" value="monthly" checked><span>Monthly</span></label>
+            <label><input type="radio" name="contract_type" value="quarterly"><span>Quarterly</span></label>
+            <label><input type="radio" name="contract_type" value="annual"><span>Annual</span></label>
+            <label><input type="radio" name="contract_type" value="one_off"><span>One-off</span></label>
+          </div>
+        </div>
+        <label class="field">
+          <span class="label">Amount per payment</span>
+          <span class="money-input">
+            <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            <input name="currency" maxlength="3" autocomplete="off" aria-label="Currency">
+          </span>
+        </label>
+        <div class="two">
+          <label class="field"><span class="label">Start date</span><input name="start_date" type="date"></label>
+          <label class="field"><span class="label">End date <em>optional</em></span><input name="end_date" type="date"></label>
+        </div>
+        <p id="schedule-hint" class="hint"></p>
+
+        <details class="more">
+          <summary>More</summary>
+          <label class="field"><span class="label">Also email the renewal reminder to</span><input name="reminder_emails" autocomplete="off" placeholder="a@company.com, b@company.com"></label>
+          <label class="field"><span class="label">Notes</span><textarea name="notes" rows="3"></textarea></label>
+        </details>
       </div>
-      <div class="row actions">
-        <button type="button" id="delete-client" class="btn danger" hidden>Delete</button>
-        <span class="spacer"></span>
+      <footer class="sheet-foot">
+        <button type="button" id="delete-client" class="btn text-danger" hidden>Delete client</button>
+        <span class="grow"></span>
         <button type="button" class="btn ghost" data-close>Cancel</button>
         <button type="submit" class="btn primary">Save</button>
-      </div>
+      </footer>
     </form>
   </dialog>
 
-  <dialog id="remind-dialog">
+  <dialog id="remind-dialog" class="sheet">
     <form id="remind-form" method="dialog" novalidate>
-      <h2 id="remind-title">Send a reminder</h2>
-      <div id="remind-alerts"></div>
-      <div class="grid">
-        <label class="wide">Template
-          <select name="template" id="template"></select>
-        </label>
-        <label class="wide">To <small>(any email addresses, comma separated)</small><input name="to"></label>
-        <label class="wide">Subject<input name="subject"></label>
-        <label class="wide">Message<textarea name="body" rows="9"></textarea></label>
+      <header class="sheet-head">
+        <h2 id="remind-title">New email</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close"></button>
+      </header>
+      <div class="sheet-body">
+        <div id="remind-alerts" class="alerts inline"></div>
+        <div class="chips" id="templates" role="radiogroup" aria-label="Template"></div>
+        <label class="field"><span class="label">To</span><input name="to" autocomplete="off" placeholder="Any email addresses, comma separated"></label>
+        <label class="field"><span class="label">Subject</span><input name="subject" autocomplete="off"></label>
+        <label class="field"><span class="label">Message</span><textarea name="body" rows="8"></textarea></label>
+        <details class="more" id="history-wrap">
+          <summary>History</summary>
+          <ul id="history" class="history"></ul>
+        </details>
       </div>
-      <p class="hint">Send opens this email in your mail app, ready to send.</p>
-      <details id="history-wrap">
-        <summary>Reminder history</summary>
-        <ul id="history"></ul>
-      </details>
-      <div class="row actions">
-        <span class="spacer"></span>
+      <footer class="sheet-foot">
+        <span class="hint">Opens in your mail app, ready to send.</span>
+        <span class="grow"></span>
         <button type="button" class="btn ghost" data-close>Cancel</button>
-        <button type="submit" class="btn primary">Send</button>
-      </div>
+        <button type="submit" class="btn primary">Open in mail app</button>
+      </footer>
     </form>
   </dialog>
 
-  <dialog id="settings-dialog">
+  <dialog id="settings-dialog" class="sheet narrow">
     <form id="settings-form" method="dialog" novalidate>
-      <h2>Settings</h2>
-      <div id="settings-alerts"></div>
-      <div class="grid">
-        <label class="wide">Your email <small>(used in templates, and for reminder emails if email is set up)</small><input name="owner_email" type="email"></label>
-        <label>Remind this many days before the last payment<input name="reminder_days" type="number" min="1" max="365"></label>
-        <label>Default currency<input name="default_currency" maxlength="3"></label>
-        <label class="wide">Time zone <small>(decides what "today" is)</small><input name="timezone" placeholder="Europe/London"></label>
-        <label class="wide">Anthropic API key <small>(stored only in this browser; empty turns off "Fill the form")</small><input name="anthropic" type="password" autocomplete="off"></label>
+      <header class="sheet-head">
+        <h2>Settings</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close"></button>
+      </header>
+      <div class="sheet-body">
+        <div id="settings-alerts" class="alerts inline"></div>
+        <label class="field"><span class="label">Your email</span><input name="owner_email" type="email" autocomplete="off" placeholder="you@company.com"></label>
+        <div class="two">
+          <label class="field"><span class="label">Remind days before last payment</span><input name="reminder_days" type="number" min="1" max="365"></label>
+          <label class="field"><span class="label">Default currency</span><input name="default_currency" maxlength="3"></label>
+        </div>
+        <label class="field"><span class="label">Time zone</span><input name="timezone" autocomplete="off" placeholder="Europe/London"></label>
+        <label class="field">
+          <span class="label">Anthropic API key <em>optional</em></span>
+          <input name="anthropic" type="password" autocomplete="off" placeholder="sk-ant-…">
+          <span class="hint">Turns on filling the form from a written or dictated note. Kept only in this browser.</span>
+        </label>
       </div>
-      <div class="row actions">
-        <button type="button" id="sign-out" class="btn danger">Sign out of this browser</button>
-        <span class="spacer"></span>
+      <footer class="sheet-foot">
+        <button type="button" id="sign-out" class="btn text-danger">Sign out</button>
+        <span class="grow"></span>
         <button type="button" class="btn ghost" data-close>Cancel</button>
         <button type="submit" class="btn primary">Save</button>
-      </div>
+      </footer>
     </form>
   </dialog>
 
